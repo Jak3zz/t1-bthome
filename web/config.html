@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T1-BTHome settings</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --fg: #1d2330; --muted: #667085; --line: #e3e6eb;
+    --accent: #2563eb; --accent-fg: #fff; --ok: #15803d; --err: #b42318; --warn: #b54708;
+    --field: #fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --card: #1b1f27; --fg: #e6e8ec; --muted: #98a2b3; --line: #2c323d;
+      --accent: #4f8cff; --accent-fg: #0b1220; --ok: #4ade80; --err: #f97066; --warn: #fdb022;
+      --field: #12151b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  p.sub { margin: 0 0 18px; color: var(--muted); }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+            padding: 16px; margin-bottom: 16px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--card); color: var(--fg); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+  button.danger { color: var(--err); }
+  button:disabled { opacity: .45; cursor: default; }
+  #conn { margin-left: auto; color: var(--muted); }
+  #conn.on { color: var(--ok); }
+  .banner { border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; border: 1px solid; }
+  .banner.err { color: var(--err); border-color: var(--err); }
+  .banner p { margin: 6px 0 0; color: var(--fg); }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 16px; }
+  label { display: block; font-weight: 600; margin-bottom: 4px; }
+  .hint { color: var(--muted); font-size: 13px; }
+  .inp { display: flex; align-items: center; gap: 6px; }
+  .inp span { color: var(--muted); min-width: 34px; }
+  input[type=number] { width: 100%; font: inherit; padding: 7px 9px; border-radius: 7px;
+                       border: 1px solid var(--line); background: var(--field); color: var(--fg);
+                       font-variant-numeric: tabular-nums; }
+  input.bad { border-color: var(--err); outline-color: var(--err); }
+  .errmsg { color: var(--err); font-size: 13px; min-height: 18px; }
+  .check { display: flex; gap: 8px; align-items: center; font-weight: 400; }
+  #msg { min-height: 22px; margin-top: 12px; }
+  #msg.ok { color: var(--ok); } #msg.err { color: var(--err); } #msg.warn { color: var(--warn); }
+  .big { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; margin-top: 12px; }
+  th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  tr.cur td { font-weight: 700; }
+  code { font-size: 13px; }
+  progress { width: 100%; height: 14px; }
+  #otaInfo { margin: 10px 0; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <h1>T1-BTHome settings</h1>
+  <p class="sub">The device must be in config mode: insert the batteries or press the button. It then advertises as <code>TH-xxxx-CFG</code> for 60 s by default.</p>
+
+  <div id="nobt" class="banner err" hidden>
+    This browser does not support Web Bluetooth. Use Chrome or Edge on a computer, or Chrome on Android.
+    Safari on iOS (and every other iOS browser) does not support Web Bluetooth. Firefox does not support it either.
+  </div>
+  <div id="nobtLinux" class="banner err" hidden>
+    Web Bluetooth is turned off by default in Chrome and Edge on Linux.
+    <p>Open <code>chrome://flags/#enable-experimental-web-platform-features</code> (Edge: <code>edge://flags/…</code>),
+      set it to <b>Enabled</b> and restart the browser. BlueZ must be running and the Bluetooth adapter powered on.
+      The Flatpak build of Chrome already has access to BlueZ.</p>
+  </div>
+  <div id="insecure" class="banner err" hidden>
+    Web Bluetooth needs a secure context. Open the page from <code>http://localhost:…</code>
+    (for example <code>python3 -m http.server</code> in the <code>web/</code> directory) or over HTTPS.
+  </div>
+
+  <section>
+    <div class="row">
+      <button id="btnConnect" class="primary">Connect</button>
+      <button id="btnDisconnect" disabled>Disconnect</button>
+      <button id="btnRead" disabled>Read again</button>
+      <span id="conn">not connected</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Status</h2>
+    <dl>
+      <dt>Device</dt><dd id="sName">–</dd>
+      <dt>Firmware</dt><dd id="sFw">–</dd>
+      <dt>MAC</dt><dd id="sMac">–</dd>
+      <dt>Battery</dt><dd id="sBat">–</dd>
+      <dt>Temperature</dt><dd id="sTemp">–</dd>
+      <dt>Humidity</dt><dd id="sHum">–</dd>
+      <dt>Wake reason</dt><dd id="sWake">–</dd>
+      <dt>Wake time</dt><dd id="sWakeMs">–</dd>
+      <dt>Last result</dt><dd id="sRes">–</dd>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Settings</h2>
+    <form id="form" novalidate>
+      <div class="grid" id="fields"></div>
+      <div style="margin-top:14px">
+        <label class="check"><input type="checkbox" id="f_led"> LED blinks in config mode</label>
+      </div>
+    </form>
+    <div class="row" style="margin-top:16px">
+      <button id="btnSave" class="primary" disabled>Save</button>
+      <button id="btnReboot" disabled>Reboot</button>
+      <button id="btnExit" disabled>Leave config mode</button>
+      <button id="btnFactory" class="danger" disabled>Factory reset</button>
+    </div>
+    <div id="msg"></div>
+    <p class="hint">Save writes the settings to the device and to flash. When you disconnect after saving, the device leaves config mode and continues its normal sleep cycle with the new settings.</p>
+  </section>
+
+  <section>
+    <h2>Firmware update</h2>
+    <p class="hint">Select a <code>t1-bthome</code> UF2 file (<code>fw/.pio/build/release/firmware.uf2</code> or a release download).
+      Only the parts this device needs are sent (about 560 kB, under a minute). The device then restarts, its bootloader
+      installs the update (about 15–20 s, the LED stays dark) and it continues its normal sleep cycle.</p>
+    <div class="row">
+      <input type="file" id="otaFile" accept=".uf2">
+      <button id="btnOta" class="primary" disabled>Update firmware</button>
+      <button id="btnOtaAbort" hidden>Abort</button>
+    </div>
+    <div id="otaInfo" class="hint"></div>
+    <progress id="otaProg" max="1" value="0" hidden></progress>
+  </section>
+
+  <section>
+    <h2>Battery life estimate</h2>
+    <div class="grid">
+      <div><label for="e_q">Q_wake</label><div class="inp"><input type="number" id="e_q" value="2.3" step="0.1" min="0"><span>mAs</span></div>
+        <div class="hint">measured, 3 advertisements × 30 ms</div></div>
+      <div><label for="e_qe">Extra advertisement</label><div class="inp"><input type="number" id="e_qe" value="0.33" step="0.01" min="0"><span>mAs</span></div>
+        <div class="hint">per advertising event above 3</div></div>
+      <div><label for="e_idle">Idle between advertisements</label><div class="inp"><input type="number" id="e_idle" value="5.6" step="0.1" min="0"><span>mA</span></div>
+        <div class="hint">applied to spacing above 30 ms</div></div>
+      <div><label for="e_sleep">I_sleep</label><div class="inp"><input type="number" id="e_sleep" value="15.6" step="0.1" min="0"><span>µA</span></div>
+        <div class="hint">measured deep sleep</div></div>
+      <div><label for="e_cap">C_eff</label><div class="inp"><input type="number" id="e_cap" value="700" step="10" min="1"><span>mAh</span></div>
+        <div class="hint">700 = conservative (3.3 V side). ~1000 for 2×AAA with battery-side currents.</div></div>
+    </div>
+    <p style="margin:16px 0 4px">With the selected settings (<span id="eInt">–</span>):</p>
+    <div class="row" style="gap:24px">
+      <div><div class="hint">Q_wake</div><div class="big" id="eQ">–</div></div>
+      <div><div class="hint">I_avg</div><div class="big" id="eAvg">–</div></div>
+      <div><div class="hint">Lifetime</div><div class="big" id="eLife">–</div></div>
+    </div>
+    <table>
+      <thead><tr><th>Wake interval</th><th>I_avg</th><th>Lifetime</th></tr></thead>
+      <tbody id="eTable"></tbody>
+    </table>
+    <p class="hint">Q = Q_wake + (advertisements − 3) × extra advertisement + (advertisements − 1) × (spacing − 30 ms) × idle.
+      I_avg = I_sleep + Q / wake interval. Lifetime = C_eff / I_avg. TX power is not modelled.
+      Each 60 s config mode session uses about 0.1 mAh (about 3 h of normal operation).
+      The default values were measured on the battery side, see <code>docs/power-log.md</code>.</p>
+  </section>
+</main>
+
+<script>
+"use strict";
+const BASE = "-b997-426e-8595-240fe98ec31a";
+const SVC = "21eb0001" + BASE, CONFIG = "21eb0002" + BASE,
+      STATUS = "21eb0003" + BASE, COMMAND = "21eb0004" + BASE, OTA = "21eb0005" + BASE;
+
+/* config layout (docs/gatt.md): <HBHbhhBB, 12 bytes. scale = raw units per UI unit */
+const FIELDS = [
+  { k: "wake_interval_s", label: "Wake interval", unit: "s", min: 10, max: 3600, step: 1, def: 120 },
+  { k: "adv_count", label: "Advertisements per wake", unit: "", min: 1, max: 20, step: 1, def: 3 },
+  { k: "adv_interval_ms", label: "Advertisement spacing", unit: "ms", min: 20, max: 1000, step: 1, def: 30 },
+  { k: "tx_power_dbm", label: "TX power", unit: "dBm", min: -6, max: 10, step: 1, def: 0 },
+  { k: "temp_offset_cC", label: "Temperature offset", unit: "°C", min: -10, max: 10, step: 0.01, scale: 100, def: 0 },
+  { k: "hum_offset_cP", label: "Humidity offset", unit: "%RH", min: -20, max: 20, step: 0.01, scale: 100, def: 0 },
+  { k: "config_window_s", label: "Config mode window", unit: "s", min: 10, max: 255, step: 1, def: 60 },
+];
+const WAKE = { 0: "power-on", 1: "reboot", 2: "watchdog", 3: "button", 4: "timer" };
+const RESULT = { 0x00: "ok", 0x40: "wrong length", 0x80: "flash write failed",
+                 0x81: "unknown command", 0x82: "saved", 0x83: "factory defaults restored",
+                 0x90: "update started", 0x91: "update failed", 0x93: "update stored, restarting",
+                 0x94: "update aborted" };
+/* status.ota_error (fw/src/ota.h); 1..16 come from LibreTiny's uf2ota */
+const OTA_ERR = { 2: "not a UF2 block", 3: "file is for another chip family", 4: "first block is not a UF2 header",
+  5: "unsupported UF2 OTA format", 6: "file has no data for this device", 7: "partition not found",
+  8: "invalid partition info", 9: "data before a partition was selected", 10: "block data too long",
+  11: "block sequence mismatch", 12: "flash erase failed", 13: "flash write failed", 14: "flash write too short",
+  15: "write-protected area", 16: "out of memory",
+  0x20: "blocks missing", 0x21: "file writes outside the update area", 0x22: "partition layout differs from this device",
+  0x23: "not a t1-bthome firmware for board t1-u", 0x24: "malformed UF2 tag", 0x25: "data after the last block",
+  0x26: "verification failed (length, CRC or flash byte count)", 0x27: "no valid image after writing",
+  0x28: "no update running" };
+const otaErrText = e => OTA_ERR[e] ?? "error 0x" + e.toString(16);
+const resultText = r => RESULT[r] ?? (r >= 1 && r <= 8
+  ? `rejected: ${r === 8 ? "flags" : FIELDS[r - 1].label.toLowerCase()} out of range`
+  : "0x" + r.toString(16));
+
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let dev = null, chr = {}, busy = false, otaPkg = null, otaStop = false;
+
+/* ---------- form ---------- */
+for (const f of FIELDS) {
+  const d = document.createElement("div");
+  d.innerHTML = `<label for="f_${f.k}">${f.label}</label>
+    <div class="inp"><input type="number" id="f_${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${f.def}"><span>${f.unit}</span></div>
+    <div class="hint">${fmtNum(f.min, f)} … ${fmtNum(f.max, f)} ${f.unit}</div>
+    <div class="errmsg" id="e_${f.k}"></div>`;
+  $("fields").appendChild(d);
+}
+function fmtNum(v, f) { return f.scale ? v.toFixed(2) : String(v); }
+
+function validate() {
+  let ok = true;
+  for (const f of FIELDS) {
+    const el = $("f_" + f.k), s = el.value.trim().replace(",", ".");
+    const v = Number(s);
+    let err = "";
+    if (s === "" || !Number.isFinite(v)) err = "Enter a number";
+    else if (!f.scale && !Number.isInteger(v)) err = "Enter a whole number";
+    else if (f.scale && Math.abs(Math.round(v * f.scale) - v * f.scale) > 1e-6) err = "Resolution is 0.01";
+    else if (v < f.min || v > f.max) err = `Allowed range ${fmtNum(f.min, f)} … ${fmtNum(f.max, f)}`;
+    el.classList.toggle("bad", !!err);
+    $("e_" + f.k).textContent = err;
+    if (err) ok = false;
+  }
+  updateButtons(ok);
+  estimate();
+  return ok;
+}
+
+function readForm() {
+  const c = {};
+  for (const f of FIELDS) {
+    const v = Number($("f_" + f.k).value.trim().replace(",", "."));
+    c[f.k] = f.scale ? Math.round(v * f.scale) : v;
+  }
+  c.flags = $("f_led").checked ? 1 : 0;
+  return c;
+}
+
+function fillForm(c) {
+  for (const f of FIELDS) $("f_" + f.k).value = f.scale ? (c[f.k] / f.scale).toFixed(2) : c[f.k];
+  $("f_led").checked = !!(c.flags & 1);
+  validate();
+}
+
+/* ---------- binary ---------- */
+function packConfig(c) {
+  const dv = new DataView(new ArrayBuffer(12));
+  dv.setUint16(0, c.wake_interval_s, true);
+  dv.setUint8(2, c.adv_count);
+  dv.setUint16(3, c.adv_interval_ms, true);
+  dv.setInt8(5, c.tx_power_dbm);
+  dv.setInt16(6, c.temp_offset_cC, true);
+  dv.setInt16(8, c.hum_offset_cP, true);
+  dv.setUint8(10, c.config_window_s);
+  dv.setUint8(11, c.flags);
+  return dv.buffer;
+}
+function parseConfig(dv) {
+  if (dv.byteLength < 12) throw new Error(`config is ${dv.byteLength} bytes`);
+  return {
+    wake_interval_s: dv.getUint16(0, true), adv_count: dv.getUint8(2),
+    adv_interval_ms: dv.getUint16(3, true), tx_power_dbm: dv.getInt8(5),
+    temp_offset_cC: dv.getInt16(6, true), hum_offset_cP: dv.getInt16(8, true),
+    config_window_s: dv.getUint8(10), flags: dv.getUint8(11),
+  };
+}
+function parseStatus(dv) {
+  if (dv.byteLength < 19) throw new Error(`status is ${dv.byteLength} bytes`);
+  const b = i => dv.getUint8(i), hex = v => v.toString(16).padStart(2, "0").toUpperCase();
+  return {
+    fw: `${b(0)}.${b(1)}.${b(2)}`,
+    mac: [3, 4, 5, 6, 7, 8].map(i => hex(b(i))).join(":"),
+    bat: dv.getUint16(9, true), temp: dv.getInt16(11, true), hum: dv.getUint16(13, true),
+    wake: b(15), wakeMs: dv.getUint16(16, true), result: b(18),
+    otaRx: dv.byteLength >= 24 ? dv.getUint32(19, true) : 0, otaErr: dv.byteLength >= 24 ? b(23) : 0,
+  };
+}
+function showStatus(s) {
+  $("sFw").textContent = s.fw;
+  $("sMac").textContent = s.mac;
+  $("sBat").textContent = `${(s.bat / 1000).toFixed(3)} V`;
+  $("sTemp").textContent = s.temp === 0x7FFF ? "no reading" : `${(s.temp / 100).toFixed(2)} °C`;
+  $("sHum").textContent = s.hum === 0xFFFF ? "no reading" : `${(s.hum / 100).toFixed(2)} %RH`;
+  $("sWake").textContent = WAKE[s.wake] ?? s.wake;
+  $("sWakeMs").textContent = `${s.wakeMs} ms`;
+  $("sRes").textContent = resultText(s.result);
+  return s;
+}
+
+/* ---------- BLE ---------- */
+async function connect() {
+  setMsg("");
+  try {
+    dev = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: "TH-" }], optionalServices: [SVC],
+    });
+    dev.addEventListener("gattserverdisconnected", onDisconnected);
+    setConn("connecting…");
+    const srv = await step("connecting", 20000, dev.gatt.connect());
+    setConn("discovering services…");
+    const svc = await step("discovering services", 15000, srv.getPrimaryService(SVC));
+    chr.config = await step("discovering services", 5000, svc.getCharacteristic(CONFIG));
+    chr.status = await step("discovering services", 5000, svc.getCharacteristic(STATUS));
+    chr.command = await step("discovering services", 5000, svc.getCharacteristic(COMMAND));
+    chr.ota = await svc.getCharacteristic(OTA).catch(() => null); /* firmware < 0.8 has none */
+    chr.status.addEventListener("characteristicvaluechanged",
+      e => { try { showStatus(parseStatus(e.target.value)); } catch (_) {} });
+    setConn("enabling notifications…");
+    await step("enabling notifications", 5000, chr.status.startNotifications())
+      .catch(e => console.warn("notifications not enabled:", e)); /* optional */
+    setConn("reading…");
+    await step("reading", 5000, readAll());
+    $("sName").textContent = dev.name || "–";
+    setConn("connected", true);
+  } catch (e) {
+    chr = {};
+    if (e.name !== "NotFoundError") setMsg("Connection failed: " + e.message, "err");
+    if (dev && dev.gatt.connected) dev.gatt.disconnect();
+    if (!dev || !dev.gatt.connected) setConn("not connected");
+  }
+}
+/* Chrome on Linux can wait forever for a device that has stopped advertising */
+function step(name, ms, promise) {
+  let t;
+  const timeout = new Promise((_, reject) => {
+    t = setTimeout(() => reject(new Error(`no answer while ${name} (${ms / 1000} s). ` +
+      "Is the device still in config mode (LED blinking, advertising TH-xxxx-CFG)? " +
+      "Press the button or reinsert the batteries and try again.")), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(t));
+}
+function onDisconnected() {
+  otaStop = true;
+  chr = {};
+  setConn("not connected");
+}
+async function readAll() {
+  showStatus(parseStatus(await chr.status.readValue()));
+  fillForm(parseConfig(await chr.config.readValue()));
+}
+async function readStatus() { return showStatus(parseStatus(await chr.status.readValue())); }
+async function command(code) { await chr.command.writeValueWithResponse(new Uint8Array([code])); }
+
+async function run(fn) {
+  if (busy) return;
+  busy = true; updateButtons(validate());
+  try { await fn(); }
+  catch (e) { setMsg("Error: " + e.message, "err"); }
+  finally { busy = false; updateButtons(validate()); }
+}
+
+async function save() {
+  if (!validate()) { setMsg("Fix the invalid fields first.", "err"); return; }
+  setMsg("Writing…");
+  await chr.config.writeValueWithResponse(packConfig(readForm()));
+  await sleep(250);
+  let s = await readStatus();
+  if (s.result !== 0) { setMsg("The device rejected the settings: " + resultText(s.result), "err"); return; }
+  await command(0x01);
+  await sleep(400);
+  s = await readStatus();
+  if (s.result !== 0x82) { setMsg("Saving failed: " + resultText(s.result), "err"); return; }
+  fillForm(parseConfig(await chr.config.readValue()));
+  setMsg("Saved to flash. When you disconnect, the device returns to its sleep cycle with the new settings.", "ok");
+}
+async function reboot() {
+  setMsg("Rebooting…");
+  await command(0x02).catch(() => {}); /* the link may drop before the response */
+  setMsg("The device reboots and continues its normal sleep cycle (config mode does not reopen).", "ok");
+}
+async function factory() {
+  if (!confirm("Restore factory defaults? The saved settings are erased from flash.")) return;
+  await command(0x03);
+  await sleep(400);
+  const s = await readStatus();
+  if (s.result !== 0x83) { setMsg("Factory reset failed: " + resultText(s.result), "err"); return; }
+  fillForm(parseConfig(await chr.config.readValue()));
+  setMsg("Factory defaults restored.", "ok");
+}
+async function exitCfg() {
+  await command(0x04).catch(() => {});
+  setMsg("The device left config mode and continues its sleep cycle.", "ok");
+}
+
+/* ---------- UI state ---------- */
+function connected() { return !!(dev && dev.gatt && dev.gatt.connected && chr.config); }
+function updateButtons(formOk = true) {
+  const c = connected() && !busy;
+  $("btnConnect").disabled = busy || connected() || !navigator.bluetooth;
+  $("btnDisconnect").disabled = !connected();
+  for (const id of ["btnRead", "btnReboot", "btnExit", "btnFactory"]) $(id).disabled = !c;
+  $("btnSave").disabled = !c || !formOk;
+  $("btnOta").disabled = !c || !otaPkg || !chr.ota;
+}
+function setConn(t, on = false) {
+  $("conn").textContent = t;
+  $("conn").className = on ? "on" : "";
+  updateButtons(validate());
+}
+function setMsg(t, cls = "") { $("msg").textContent = t; $("msg").className = cls; }
+
+/* ---------- battery estimate ---------- */
+function num(id) { const v = Number($(id).value.replace(",", ".")); return Number.isFinite(v) ? v : NaN; }
+function qWake(n, gapMs) {
+  return num("e_q") + (n - 3) * num("e_qe") + (n - 1) * (gapMs - 30) / 1000 * num("e_idle");
+}
+function lifeText(h) {
+  if (!Number.isFinite(h) || h <= 0) return "–";
+  const y = h / 8766;
+  return y >= 1 ? `${y.toFixed(1)} years` : `${Math.round(h / 24)} days`;
+}
+function estimate() {
+  const c = readForm();
+  const n = Number.isFinite(c.adv_count) ? Math.min(Math.max(c.adv_count, 1), 20) : 3;
+  const gap = Number.isFinite(c.adv_interval_ms) ? c.adv_interval_ms : 30;
+  const q = qWake(n, gap), isl = num("e_sleep") / 1000, cap = num("e_cap");
+  const avg = T => isl + q / T; /* mA */
+  const T = c.wake_interval_s;
+  const valid = Number.isFinite(T) && T >= 10;
+  $("eInt").textContent = valid ? `${T} s, ${n} × ${gap} ms` : "invalid";
+  $("eQ").textContent = Number.isFinite(q) ? `${q.toFixed(2)} mAs` : "–";
+  $("eAvg").textContent = valid ? `${(avg(T) * 1000).toFixed(1)} µA` : "–";
+  $("eLife").textContent = valid ? lifeText(cap / avg(T)) : "–";
+  const rows = [30, 60, 120, 300, 600, 1800, 3600];
+  if (valid && !rows.includes(T)) { rows.push(T); rows.sort((a, b) => a - b); }
+  $("eTable").innerHTML = rows.map(t => `<tr${t === T ? ' class="cur"' : ""}><td>${t} s</td>
+    <td>${(avg(t) * 1000).toFixed(1)} µA</td><td>${lifeText(cap / avg(t))}</td></tr>`).join("");
+}
+
+/* ---------- firmware update (docs/gatt.md) ---------- */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+function crc32(u8) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+/* Keeps the header, every block with tags and every block that lands in a
+ * partition of the device's single-image scheme (download / diff2ya); drops
+ * the blocks only a UART flasher needs. Same as uf2_stream() in tools/cfgtool.py. */
+function uf2Stream(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  if (!u8.length || u8.length % 512) throw new Error("not a UF2 file");
+  const keep = [], info = {}, dec = new TextDecoder();
+  let part = null, flash = 0;
+  for (let off = 0; off < u8.length; off += 512) {
+    if (dv.getUint32(off, true) !== 0x0A324655 || dv.getUint32(off + 4, true) !== 0x9E5D5157)
+      throw new Error(`not a UF2 file (block ${off / 512})`);
+    const flags = dv.getUint32(off + 8, true), len = dv.getUint32(off + 16, true);
+    let tags = false;
+    if (flags & 0x8000) {
+      let p = (len + 3) & ~3;
+      const end = 476 - (flags & 0x4000 ? 24 : 0), d = off + 32;
+      while (p + 4 <= end && u8[d + p]) {
+        const tl = u8[d + p], type = u8[d + p + 1] | (u8[d + p + 2] << 8) | (u8[d + p + 3] << 16);
+        const val = u8.subarray(d + p + 4, d + p + tl);
+        tags = true;
+        if (type === 0xC0EE0C) {
+          const idx = val[0] >> 4;
+          part = idx ? dec.decode(val.subarray(3)).split("\0")[idx - 1] : null;
+        } else if (off === 0 && type === 0x00DE43) info.name = dec.decode(val);
+        else if (off === 0 && type === 0x9FC7BC) info.version = dec.decode(val);
+        else if (off === 0 && type === 0xCA25C8) info.board = dec.decode(val);
+        p += Math.floor((tl - 1) / 4 + 1) * 4;
+      }
+    }
+    if (off === 0 || tags || part) {
+      keep.push(u8.subarray(off, off + 512));
+      if (off && part && !(flags & 1) && len) flash += len;
+    }
+  }
+  const stream = new Uint8Array(keep.length * 512);
+  keep.forEach((b, i) => stream.set(b, i * 512));
+  return { stream, flash, info, crc: crc32(stream) };
+}
+
+async function pickFile() {
+  otaPkg = null;
+  const f = $("otaFile").files[0];
+  $("otaInfo").textContent = "";
+  if (f) {
+    try {
+      const pkg = uf2Stream(await f.arrayBuffer());
+      const { name = "?", version = "?", board = "?" } = pkg.info;
+      if (name !== "t1-bthome" || board !== "t1-u")
+        throw new Error(`this is "${name}" for board "${board}", not t1-bthome for t1-u`);
+      otaPkg = pkg;
+      $("otaInfo").textContent = `${name} ${version} for ${board}: ${Math.round(pkg.stream.length / 1024)} kB to send, ` +
+        `${Math.round(pkg.flash / 1024)} kB to flash`;
+    } catch (e) {
+      $("otaInfo").textContent = "Cannot use this file: " + e.message;
+    }
+  }
+  updateButtons(validate());
+}
+
+async function otaStatus() { return parseStatus(await chr.status.readValue()); }
+async function otaBegin() {
+  await command(0x10);
+  const s = await otaStatus();
+  if (s.result !== 0x90) throw new Error("the device did not start the update: " + resultText(s.result));
+}
+function otaProgress(sent, total, t0) {
+  const dt = (performance.now() - t0) / 1000, rate = sent / dt;
+  $("otaProg").value = sent / total;
+  $("otaInfo").textContent = `${Math.round(sent / 1024)} / ${Math.round(total / 1024)} kB, ` +
+    `${(rate / 1024).toFixed(1)} kB/s, ${Math.max(0, Math.round((total - sent) / rate))} s left`;
+}
+
+async function update() {
+  const pkg = otaPkg, total = pkg.stream.length;
+  if (!confirm(`Install ${pkg.info.name} ${pkg.info.version}? Keep the device close and do not close this page until it finishes.`)) return;
+  otaStop = false;
+  $("btnOtaAbort").hidden = false;
+  $("otaProg").hidden = false;
+  setMsg("");
+  const write = chr.ota.writeValueWithoutResponse ? v => chr.ota.writeValueWithoutResponse(v) : v => chr.ota.writeValue(v);
+  try {
+    /* the page cannot see the negotiated MTU: try the largest chunk first */
+    let chunk = 0;
+    for (const size of [509, 244, 182, 20]) {
+      await otaBegin();
+      try {
+        await write(pkg.stream.subarray(0, size));
+        const s = await otaStatus();
+        if (s.otaRx === size && !s.otaErr) { chunk = size; break; }
+      } catch (e) { /* too long for this link */ }
+      await command(0x12).catch(() => {});
+    }
+    if (!chunk) throw new Error("the device did not accept update data");
+    const t0 = performance.now();
+    let sent = chunk, n = 1;
+    while (sent < total) {
+      if (otaStop) throw new Error("aborted");
+      const part = pkg.stream.subarray(sent, Math.min(sent + chunk, total));
+      await write(part);
+      sent += part.length;
+      if (++n % 16 === 0 || sent === total) {
+        /* also flow control: the device answers after it has written to flash */
+        const s = await otaStatus();
+        if (s.otaErr) throw new Error(otaErrText(s.otaErr));
+        if (s.otaRx !== sent) throw new Error(`data lost on the way (device has ${s.otaRx} of ${sent} bytes)`);
+        otaProgress(sent, total, t0);
+      }
+    }
+    const fin = new DataView(new ArrayBuffer(13));
+    fin.setUint8(0, 0x11);
+    fin.setUint32(1, total, true);
+    fin.setUint32(5, pkg.crc, true);
+    fin.setUint32(9, pkg.flash, true);
+    await chr.command.writeValueWithResponse(fin.buffer);
+    const s = await otaStatus();
+    if (s.result !== 0x93) throw new Error(s.otaErr ? otaErrText(s.otaErr) : resultText(s.result));
+    $("otaInfo").textContent = `Sent ${Math.round(total / 1024)} kB in ${Math.round((performance.now() - t0) / 1000)} s.`;
+    setMsg(`Update stored. The device restarts now and its bootloader installs ${pkg.info.version} (about 15–20 s). ` +
+      "It then continues its sleep cycle; to check the version, enter config mode again (button or batteries).", "ok");
+  } catch (e) {
+    if (connected()) await command(0x12).catch(() => {});
+    setMsg("Update failed: " + e.message + ". The current firmware stays in place.", "err");
+  } finally {
+    $("btnOtaAbort").hidden = true;
+  }
+}
+
+/* ---------- wiring ---------- */
+$("form").addEventListener("input", validate);
+for (const id of ["e_q", "e_qe", "e_idle", "e_sleep", "e_cap"]) $(id).addEventListener("input", estimate);
+$("btnConnect").onclick = () => run(connect);
+$("btnDisconnect").onclick = () => { if (dev) dev.gatt.disconnect(); };
+$("btnRead").onclick = () => run(async () => { await readAll(); setMsg("Read from the device.", "ok"); });
+$("btnSave").onclick = () => run(save);
+$("btnReboot").onclick = () => run(reboot);
+$("btnFactory").onclick = () => run(factory);
+$("btnExit").onclick = () => run(exitCfg);
+$("otaFile").addEventListener("change", pickFile);
+$("btnOta").onclick = () => run(update);
+$("btnOtaAbort").onclick = () => { otaStop = true; };
+
+const ua = navigator.userAgent || "";
+const linuxChromium = /Linux/.test(ua) && !/Android/.test(ua) && /Chrome|Chromium|Edg\//.test(ua);
+if (!window.isSecureContext) $("insecure").hidden = false;
+else if (!navigator.bluetooth) $(linuxChromium ? "nobtLinux" : "nobt").hidden = false;
+validate();
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# Flash dumps contain the device's Tuya keys: never commit them
+backups/
+*.bin
+
+# Python / PlatformIO
+.venv/
+__pycache__/
+fw/.pio/
+.pio/
+
+# Local logs and editor files
+.flash.log
+*.log
+.vscode/
+.idea/
+
+# Release artifacts
+dist/

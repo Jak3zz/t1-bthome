@@ -1,0 +1,4 @@
+platformio==6.2.0
+bk7231tools==2.1.2
+pyserial==3.5
+bleak>=1.0
