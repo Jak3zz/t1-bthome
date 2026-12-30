@@ -35,8 +35,13 @@ static uint32_t crc32(const uint8_t *p, size_t n) {
     return ~c;
 }
 
+/* Interval until another one is saved in config mode; a build may set its own. */
+#ifndef TH_DEFAULT_INTERVAL_S
+#define TH_DEFAULT_INTERVAL_S 120
+#endif
+
 void settings_defaults(th_config_t *c) {
-    c->wake_interval_s = 120;
+    c->wake_interval_s = TH_DEFAULT_INTERVAL_S;
     c->adv_count = 3;
     c->adv_interval_ms = 30;
     c->tx_power_dbm = 0;
