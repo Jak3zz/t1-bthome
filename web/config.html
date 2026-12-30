@@ -500,7 +500,7 @@ async function pickFile() {
     try {
       const pkg = uf2Stream(await f.arrayBuffer());
       const { name = "?", version = "?", board = "?" } = pkg.info;
-      /* each board has its own name (t1-bthome, t1-bthome-<board>); the device
+      /* each board has its own name (t1-bthome, t1-bthome-dp-1w); the device
        * itself accepts only its own */
       if (!/^t1-bthome(-|$)/.test(name) || board !== "t1-u")
         throw new Error(`this is "${name}" for board "${board}", not t1-bthome for t1-u`);

@@ -1,5 +1,5 @@
 # Dev cycle: make flash-monitor  (ENV=debug|release, SECS=0 = run forever)
-# Options:   BOARD=fl-s275-v2.1  CEN_PIN=dtr|rts
+# Options:   BOARD=fl-s275-v2.1|dp-1w  CEN_PIN=dtr|rts
 ENV   ?= debug
 PORT  ?= /dev/ttyUSB0
 # Target board. Others than the default have their own environments: ENV-BOARD

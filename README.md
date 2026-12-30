@@ -23,6 +23,7 @@ sends a short burst of BLE advertisements and goes back to deep sleep.
 | `BOARD` | Device | Module | Sensor | Status |
 |---|---|---|---|---|
 | `fl-s275-v2.1` (default) | F-SL01WB, see below | Tuya T1-U-HL | CHT8320 | tested on one device |
+| `dp-1w` | DP-1W, see [docs/hardware-dp-1w.md](docs/hardware-dp-1w.md) | Tuya T1-U-HL | CHT8310 | runs on one device; battery voltage and sleep current not measured yet |
 
 The pins and the sensor of each board are defined in [fw/src/boards/](fw/src/boards/).
 A firmware for the wrong board does not find the sensor, so choose the right one with `BOARD=...`
@@ -120,7 +121,8 @@ The dump goes to `backups/` and **contains the device's Tuya keys**: keep it pri
 ### 4. Build and flash
 
 ```sh
-make flash ENV=release
+make flash ENV=release                # FL-S275-V2.1
+make flash ENV=release BOARD=dp-1w    # DP-1W
 ```
 
 This builds the firmware with PlatformIO and [LibreTiny](https://github.com/libretiny-eu/libretiny),
@@ -128,7 +130,7 @@ enters the bootloader (see above) and writes **only the application partition**
 (from 0x011000). The bootloader (0x000000–0x010FFF) is never touched.
 Retries are built in, because the bootloader link sometimes drops.
 
-**Prebuilt firmware:** instead of building, download `t1-bthome_<version>_app_0x011000.rbl` from
+**Prebuilt firmware** (FL-S275-V2.1 only): instead of building, download `t1-bthome_<version>_app_0x011000.rbl` from
 [Releases](https://github.com/Jak3zz/t1-bthome/releases) and write it to the same address:
 
 ```sh
@@ -187,7 +189,7 @@ settings, saves them to flash and installs firmware updates.
 
 | Setting | Default | Range | Meaning |
 |---|---|---|---|
-| `wake_interval_s` | 120 | 10–3600 s | time between readings |
+| `wake_interval_s` | 120 (DP-1W: 30) | 10–3600 s | time between readings |
 | `adv_count` | 3 | 1–20 | advertisements per reading |
 | `adv_interval_ms` | 30 | 20–1000 ms | spacing of the advertisements |
 | `tx_power_dbm` | 0 | −6…+10 dBm | transmit power |
@@ -238,8 +240,8 @@ Bump `custom_fw_version` in [fw/platformio.ini](fw/platformio.ini) and `TH_FW_VE
 
 | `ENV` | Purpose |
 |---|---|
-| `release` | normal firmware, no UART output |
-| `debug` | UART1 logs at 115200 baud, 10 s interval (`make flash-monitor`) |
+| `release` | normal firmware, no UART output (with `BOARD=dp-1w`: `release-dp-1w`) |
+| `debug` | UART1 logs at 115200 baud, 10 s interval (`make flash-monitor`; with `BOARD=dp-1w`: `debug-dp-1w`) |
 | `timing`, `timing_early` | wake-time measurement marks |
 | `hold`, `sleeptest`, `sleeponly`, `sleep1h` | current measurements |
 | `diag` | battery-measurement investigation, results over GATT |
@@ -257,7 +259,8 @@ images/        photos
 
 ## Documentation
 
-- [docs/hardware.md](docs/hardware.md): pinout, sensor, ADC, button, LED, battery divider
+- [docs/hardware.md](docs/hardware.md): pinout, sensor, ADC, button, LED, battery divider (FL-S275-V2.1)
+- [docs/hardware-dp-1w.md](docs/hardware-dp-1w.md): the same for the DP-1W
 - [docs/gatt.md](docs/gatt.md): configuration service and OTA protocol
 - [docs/power-log.md](docs/power-log.md): current measurements and battery-life estimates
 - [docs/decisions.md](docs/decisions.md): development log and design decisions

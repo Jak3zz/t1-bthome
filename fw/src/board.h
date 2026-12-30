@@ -9,4 +9,8 @@
  * only a file with the same name, so a build for another board is rejected. */
 #pragma once
 
+#if TH_BOARD_DP_1W
+#include "boards/dp-1w.h"
+#else
 #include "boards/fl-s275-v2.1.h"
+#endif
