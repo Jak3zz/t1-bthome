@@ -6,10 +6,11 @@
 #include <fal.h>
 #include <uf2ota/uf2ota.h>
 
+#include "board.h"
 #include "ts.h"
 
-/* What a valid package must contain (LibreTiny board t1-u, beken-7238-tuya). */
-#define OTA_FW_NAME "t1-bthome"
+/* What a valid package must contain (LibreTiny board t1-u, beken-7238-tuya).
+ * The firmware name (board.h) tells apart the boards that use this module. */
 #define OTA_BOARD "t1-u"
 static const struct {
     const char *name;
@@ -86,7 +87,7 @@ static int scan_tags(const uf2_block_t *b, int header) {
 /* After the header: the file's partition table must place download/diff2ya
  * exactly where this device has them, and the file must be our firmware. */
 static int check_header(void) {
-    if (!s_ota.info.fw_name || strcmp(s_ota.info.fw_name, OTA_FW_NAME) ||
+    if (!s_ota.info.fw_name || strcmp(s_ota.info.fw_name, BOARD_FW_NAME) ||
         !s_ota.info.board || strcmp(s_ota.info.board, OTA_BOARD))
         return OTA_ERR_FIRMWARE;
     for (uint32_t i = 0; i < s_ota.uf2.part_table_len; i++) {

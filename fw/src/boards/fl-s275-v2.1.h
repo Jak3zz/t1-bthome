@@ -1,6 +1,8 @@
 /* FL-S275-V2.1 (Farylink F-SL01WB), Tuya T1-U-HL. docs/hardware.md */
 #pragma once
 
+#define BOARD_FW_NAME "t1-bthome" /* = custom_fw_name (platformio.ini) */
+
 #define BOARD_SENSOR_CHT8320 1 /* I2C 0x44 */
 #define PIN_SDA 24
 #define PIN_SCL 9

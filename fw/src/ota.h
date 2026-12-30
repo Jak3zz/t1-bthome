@@ -10,7 +10,7 @@
 #define OTA_ERR_GAP 0x20       /* blocks skipped where the device needs data */
 #define OTA_ERR_PARTITION 0x21 /* block targets a partition other than download/diff2ya */
 #define OTA_ERR_PTABLE 0x22    /* partition table in the file does not match this device */
-#define OTA_ERR_FIRMWARE 0x23  /* file is not t1-bthome for board t1-u */
+#define OTA_ERR_FIRMWARE 0x23  /* file is not this board's firmware (board.h) for module t1-u */
 #define OTA_ERR_TAG 0x24       /* malformed UF2 tag */
 #define OTA_ERR_TRAILING 0x25  /* data after the last block */
 #define OTA_ERR_VERIFY 0x26    /* finish: length, CRC32 or written byte count differ */

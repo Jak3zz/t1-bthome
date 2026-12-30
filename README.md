@@ -227,7 +227,7 @@ Install it from the web page ("Firmware update") or with:
 ```
 
 The transfer takes about 25 s. The device then restarts, and the Tuya bootloader installs the
-update in about 15 s. The firmware checks the file name, board,
+update in about 15 s. The firmware checks the firmware name (each `BOARD` has its own), module,
 partition layout and CRC before it arms the bootloader; an interrupted or rejected update leaves
 the running firmware in place. Details: [docs/gatt.md](docs/gatt.md#firmware-update-ota).
 

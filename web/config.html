@@ -198,7 +198,7 @@ const OTA_ERR = { 2: "not a UF2 block", 3: "file is for another chip family", 4:
   11: "block sequence mismatch", 12: "flash erase failed", 13: "flash write failed", 14: "flash write too short",
   15: "write-protected area", 16: "out of memory",
   0x20: "blocks missing", 0x21: "file writes outside the update area", 0x22: "partition layout differs from this device",
-  0x23: "not a t1-bthome firmware for board t1-u", 0x24: "malformed UF2 tag", 0x25: "data after the last block",
+  0x23: "not the firmware for this board", 0x24: "malformed UF2 tag", 0x25: "data after the last block",
   0x26: "verification failed (length, CRC or flash byte count)", 0x27: "no valid image after writing",
   0x28: "no update running" };
 const otaErrText = e => OTA_ERR[e] ?? "error 0x" + e.toString(16);
@@ -500,7 +500,9 @@ async function pickFile() {
     try {
       const pkg = uf2Stream(await f.arrayBuffer());
       const { name = "?", version = "?", board = "?" } = pkg.info;
-      if (name !== "t1-bthome" || board !== "t1-u")
+      /* each board has its own name (t1-bthome, t1-bthome-<board>); the device
+       * itself accepts only its own */
+      if (!/^t1-bthome(-|$)/.test(name) || board !== "t1-u")
         throw new Error(`this is "${name}" for board "${board}", not t1-bthome for t1-u`);
       otaPkg = pkg;
       $("otaInfo").textContent = `${name} ${version} for ${board}: ${Math.round(pkg.stream.length / 1024)} kB to send, ` +
