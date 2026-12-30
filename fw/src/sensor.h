@@ -13,6 +13,10 @@
 #include "cht8320.h"
 #define sensor_start cht8320_start
 #define sensor_fetch cht8320_fetch
+#elif BOARD_SENSOR_CHT8310
+#include "cht8310.h"
+#define sensor_start cht8310_start
+#define sensor_fetch cht8310_fetch
 #else
 #error "board.h: no sensor defined for this board"
 #endif
