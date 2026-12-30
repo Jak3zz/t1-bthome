@@ -12,10 +12,10 @@
 #include "gpio_pub.h"
 
 #include "ble_adv.h"
+#include "board.h"
 #include "ota.h"
 #include "ts.h"
 
-#define PIN_LED 6
 #define CFG_ADV_INTERVAL_MS 100     /* connectable advertising */
 #define CFG_BTHOME_PERIOD_MS 10000  /* BTHome broadcast while in config mode */
 #define CFG_MAX_CONN_MS (5 * 60 * 1000)

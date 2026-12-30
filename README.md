@@ -20,7 +20,16 @@ sends a short burst of BLE advertisements and goes back to deep sleep.
 
 ## Supported hardware
 
-Tested on one device only:
+| `BOARD` | Device | Module | Sensor | Status |
+|---|---|---|---|---|
+| `fl-s275-v2.1` (default) | F-SL01WB, see below | Tuya T1-U-HL | CHT8320 | tested on one device |
+| `dp-1w` | DP-1W, see [docs/hardware-dp-1w.md](docs/hardware-dp-1w.md) | Tuya T1-U-HL | CHT8310 | runs on one device; battery voltage and sleep current not measured yet |
+
+The pins and the sensor of each board are defined in [fw/src/boards/](fw/src/boards/).
+A firmware for the wrong board does not find the sensor, so choose the right one with `BOARD=...`
+when you build. How to add a board is described in [fw/src/board.h](fw/src/board.h).
+
+The default board:
 
 | | |
 |---|---|
@@ -33,6 +42,7 @@ Tested on one device only:
 
 Open the case and check the board marking before you start. Other boards with the same
 look may use a different module or pinout. Pin details: [docs/hardware.md](docs/hardware.md).
+The photos below and in the installation steps show this board.
 
 <p>
   <img src="images/pcb.jpg" height="420" alt="FL-S275-V2.1 board with the T1-U-HL module">
@@ -43,7 +53,7 @@ look may use a different module or pinout. Pin details: [docs/hardware.md](docs/
 
 ## What you need
 
-- Any 3.3 V USB serial adapter (developed with an FT232RL board). A DTR pin is handy but not required.
+- Any 3.3 V USB serial adapter (developed with an FT232RL board). A DTR or RTS pin is handy but not required.
 - A soldering iron and thin wires (the first flash is done over UART)
 - Python 3.10+ on Linux (other systems are untested)
 - For configuration: Chrome or Edge (desktop or Android) with Bluetooth, or Python with [bleak](https://github.com/hbldh/bleak)
@@ -76,21 +86,25 @@ on the left edge of the board.
 | TXO | module pin 16 (RX1, P10), 6th pad from the top on the right |
 | RXI | module pin 15 (TX1, P11), bottom pad on the right |
 | VCC | **not connected** |
-| DTR (optional) | module pin 18 (CEN), 4th pad from the top on the right, optionally through a 1 kΩ resistor |
+| DTR or RTS (optional) | module pin 18 (CEN), 4th pad from the top on the right, optionally through a 1 kΩ resistor |
 
 Power the board from its batteries (or from a separate 3.3 V supply on the `U3` holes, batteries removed).
 The adapter's own 3V3 pin cannot supply the radio's current peaks.
 
-Without DTR, solder or clip a short wire to **CEN** (module pin 18) as well, so that you can reset
+If you use RTS, add `CEN_PIN=rts` to every `make` command that talks to the board
+(or run `export CEN_PIN=rts` once, which also covers the scripts in `tools/`).
+The default is `CEN_PIN=dtr`.
+
+Without DTR or RTS, solder or clip a short wire to **CEN** (module pin 18) as well, so that you can reset
 the chip by hand (see below).
 
 > **Keep the adapter plugged into USB while it is wired to the board.** An unpowered adapter
-> clamps its pins low; with DTR on CEN this holds the chip in reset, so the sensor looks dead.
+> clamps its pins low; with DTR or RTS on CEN this holds the chip in reset, so the sensor looks dead.
 
 #### Entering the bootloader
 
 The flashing tools keep trying to reach the bootloader, which listens only for a moment after a reset.
-With DTR wired to CEN they reset the chip themselves. Without DTR, start the command and, when it
+With DTR or RTS wired to CEN they reset the chip themselves. Otherwise start the command and, when it
 prints *"Waiting for the bootloader"*, **touch the CEN wire to GND for a moment and release it**
 (CEN has a pull-up; you can also hold it at 3.3 V afterwards). Removing and reinserting a battery
 works too. Each try waits 20 s; change it with `make ... LINK_TIMEOUT=30`.
@@ -107,7 +121,8 @@ The dump goes to `backups/` and **contains the device's Tuya keys**: keep it pri
 ### 4. Build and flash
 
 ```sh
-make flash ENV=release
+make flash ENV=release                # FL-S275-V2.1
+make flash ENV=release BOARD=dp-1w    # DP-1W
 ```
 
 This builds the firmware with PlatformIO and [LibreTiny](https://github.com/libretiny-eu/libretiny),
@@ -115,7 +130,7 @@ enters the bootloader (see above) and writes **only the application partition**
 (from 0x011000). The bootloader (0x000000–0x010FFF) is never touched.
 Retries are built in, because the bootloader link sometimes drops.
 
-**Prebuilt firmware:** instead of building, download `t1-bthome_<version>_app_0x011000.rbl` from
+**Prebuilt firmware** (FL-S275-V2.1 only): instead of building, download `t1-bthome_<version>_app_0x011000.rbl` from
 [Releases](https://github.com/Jak3zz/t1-bthome/releases) and write it to the same address:
 
 ```sh
@@ -174,7 +189,7 @@ settings, saves them to flash and installs firmware updates.
 
 | Setting | Default | Range | Meaning |
 |---|---|---|---|
-| `wake_interval_s` | 120 | 10–3600 s | time between readings |
+| `wake_interval_s` | 120 (DP-1W: 30) | 10–3600 s | time between readings |
 | `adv_count` | 3 | 1–20 | advertisements per reading |
 | `adv_interval_ms` | 30 | 20–1000 ms | spacing of the advertisements |
 | `tx_power_dbm` | 0 | −6…+10 dBm | transmit power |
@@ -214,7 +229,7 @@ Install it from the web page ("Firmware update") or with:
 ```
 
 The transfer takes about 25 s. The device then restarts, and the Tuya bootloader installs the
-update in about 15 s. The firmware checks the file name, board,
+update in about 15 s. The firmware checks the firmware name (each `BOARD` has its own), module,
 partition layout and CRC before it arms the bootloader; an interrupted or rejected update leaves
 the running firmware in place. Details: [docs/gatt.md](docs/gatt.md#firmware-update-ota).
 
@@ -225,8 +240,8 @@ Bump `custom_fw_version` in [fw/platformio.ini](fw/platformio.ini) and `TH_FW_VE
 
 | `ENV` | Purpose |
 |---|---|
-| `release` | normal firmware, no UART output |
-| `debug` | UART1 logs at 115200 baud, 10 s interval (`make flash-monitor`) |
+| `release` | normal firmware, no UART output (with `BOARD=dp-1w`: `release-dp-1w`) |
+| `debug` | UART1 logs at 115200 baud, 10 s interval (`make flash-monitor`; with `BOARD=dp-1w`: `debug-dp-1w`) |
 | `timing`, `timing_early` | wake-time measurement marks |
 | `hold`, `sleeptest`, `sleeponly`, `sleep1h` | current measurements |
 | `diag` | battery-measurement investigation, results over GATT |
@@ -244,7 +259,8 @@ images/        photos
 
 ## Documentation
 
-- [docs/hardware.md](docs/hardware.md): pinout, sensor, ADC, button, LED, battery divider
+- [docs/hardware.md](docs/hardware.md): pinout, sensor, ADC, button, LED, battery divider (FL-S275-V2.1)
+- [docs/hardware-dp-1w.md](docs/hardware-dp-1w.md): the same for the DP-1W
 - [docs/gatt.md](docs/gatt.md): configuration service and OTA protocol
 - [docs/power-log.md](docs/power-log.md): current measurements and battery-life estimates
 - [docs/decisions.md](docs/decisions.md): development log and design decisions

@@ -21,7 +21,7 @@ The same byte layout is also the payload of the record stored in flash.
 
 | Offset | Field | Type | Unit | Default | Valid range | Index |
 |---|---|---|---|---|---|---|
-| 0 | `wake_interval_s` | uint16 | s | 120 | 10–3600 | 1 |
+| 0 | `wake_interval_s` | uint16 | s | 120 (DP-1W: 30) | 10–3600 | 1 |
 | 2 | `adv_count` | uint8 | count | 3 | 1–20 | 2 |
 | 3 | `adv_interval_ms` | uint16 | ms | 30 | 20–1000 | 3 |
 | 5 | `tx_power_dbm` | int8 | dBm | 0 | −6…+10 | 4 |
@@ -121,7 +121,7 @@ On abort, disconnect or any error the update is dropped, and the current firmwar
 
 **Checks in the firmware** (`fw/src/ota.c`):
 - the UF2 family ID is the chip's (uf2ota)
-- the header names firmware `t1-bthome` for board `t1-u` (`custom_fw_name` in `platformio.ini`)
+- the header names this board's firmware (`BOARD_FW_NAME` in `fw/src/boards/`: `t1-bthome` for the FL-S275-V2.1, `t1-bthome-dp-1w` for the DP-1W; `custom_fw_name` in `platformio.ini`) for module `t1-u`
 - the partition table in the header puts `download` and `diff2ya` exactly at the offsets above, and no later block may carry a partition table
 - a block may select only the `download` or `diff2ya` partition (uf2ota's own write protection misses a write that lies entirely inside a protected range)
 - left-out blocks are accepted only where no partition of the device is selected
@@ -133,7 +133,7 @@ On abort, disconnect or any error the update is dropped, and the current firmwar
 | `0x20` | blocks missing where the device needs data |
 | `0x21` | a block targets a partition other than `download` / `diff2ya` |
 | `0x22` | the partition table in the file differs from this device |
-| `0x23` | not `t1-bthome` for board `t1-u` |
+| `0x23` | not the firmware of this board, or not for module `t1-u` |
 | `0x24` | malformed UF2 tag |
 | `0x25` | data after the last block |
 | `0x26` | verification failed at finish (length, CRC32 or flash byte count) |

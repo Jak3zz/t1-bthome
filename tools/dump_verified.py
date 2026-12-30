@@ -4,7 +4,7 @@ so the Tuya app cannot run and modify its KV area) and save only if identical.
 Usage: dump_verified.py OUTFILE [PORT]"""
 import sys, os, hashlib
 sys.path.insert(0, os.path.dirname(__file__))
-import bk  # noqa: F401  (applies fast DTR reset + link retry patches)
+import bk  # noqa: F401  (applies fast CEN reset + link retry patches)
 from bk7231tools.__main__ import connect_device
 
 out = sys.argv[1]
