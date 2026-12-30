@@ -21,10 +21,12 @@ build:
 
 # Writes ONLY the app partition 0x011000..0x129F70 (bootloader 0x0-0x10FFF is never touched).
 # Retries: the bootloader link occasionally drops ("No response received").
+# The full output of the flasher is in .flash.log.
 flash: build
 	@for i in 1 2 3; do \
 	  echo "$(RESET_HINT)"; \
-	  $(PY) tools/bk.py write_flash -d $(PORT) -b 921600 --timeout $(LINK_TIMEOUT) -s 0x11000 $(IMG) > .flash.log 2>&1; \
+	  $(PY) -u tools/bk.py write_flash -d $(PORT) -b 921600 --timeout $(LINK_TIMEOUT) -s 0x11000 $(IMG) 2>&1 \
+	    | tee .flash.log | $(PY) tools/progress.py; \
 	  if grep -q "OK!" .flash.log; then echo "flash OK (try $$i)"; exit 0; fi; \
 	  echo "flash try $$i failed: $$(grep -E 'Error' .flash.log | tail -1)"; \
 	done; cat .flash.log; exit 1
