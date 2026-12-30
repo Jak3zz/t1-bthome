@@ -34,4 +34,5 @@ chipinfo:
 	$(PY) tools/bk.py chip_info -d $(PORT) --timeout $(LINK_TIMEOUT)
 
 backup:
+	@mkdir -p backups
 	$(PY) tools/dump_verified.py backups/t1-u-hl_$(STAMP)_verified.bin $(PORT)
