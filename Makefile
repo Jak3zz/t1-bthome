@@ -1,13 +1,16 @@
 # Dev cycle: make flash-monitor  (ENV=debug|release, SECS=0 = run forever)
-# Options:   CEN_PIN=dtr|rts
+# Options:   BOARD=fl-s275-v2.1  CEN_PIN=dtr|rts
 ENV   ?= debug
 PORT  ?= /dev/ttyUSB0
+# Target board. Others than the default have their own environments: ENV-BOARD
+BOARD ?= fl-s275-v2.1
+PIOENV := $(ENV)$(if $(filter-out fl-s275-v2.1,$(BOARD)),-$(BOARD))
 # Serial adapter output wired to CEN: dtr or rts (tools/cen.py)
 CEN_PIN ?= dtr
 export CEN_PIN
 PY    := .venv/bin/python
 PIO   := .venv/bin/pio
-IMG   := fw/.pio/build/$(ENV)/image_bk7238_app.0x011000.rbl
+IMG   := fw/.pio/build/$(PIOENV)/image_bk7238_app.0x011000.rbl
 SECS  ?= 0
 # Seconds to wait for the bootloader per try (time for a manual reset if the adapter does not drive CEN)
 LINK_TIMEOUT ?= 20
@@ -17,7 +20,7 @@ STAMP := $(shell date +%F_%H%M)
 .PHONY: build flash monitor flash-monitor backup chipinfo
 
 build:
-	cd fw && ../$(PIO) run -e $(ENV)
+	cd fw && ../$(PIO) run -e $(PIOENV)
 
 # Writes ONLY the app partition 0x011000..0x129F70 (bootloader 0x0-0x10FFF is never touched).
 # Retries: the bootloader link occasionally drops ("No response received").

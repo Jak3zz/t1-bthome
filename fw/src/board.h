@@ -1,0 +1,10 @@
+/* Board selection: pins, sensor and firmware name of the target board.
+ *
+ * The board is chosen by a TH_BOARD_* flag in platformio.ini
+ * ("make ... BOARD=<name>"). Without a flag it is the FL-S275-V2.1.
+ *
+ * To add a board: copy a file in boards/, add it below, and add its
+ * environments to platformio.ini. */
+#pragma once
+
+#include "boards/fl-s275-v2.1.h"

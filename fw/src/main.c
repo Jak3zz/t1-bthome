@@ -16,20 +16,11 @@
 #include "bthome.h"
 #include "cfgmode.h"
 #include "settings.h"
-#include "cht8320.h"
+#include "board.h"
 #include "i2c_sw.h"
+#include "sensor.h"
 #include "ts.h"
 
-#define PIN_SDA 24
-#define PIN_SCL 9
-#define BAT_ADC_CH 3          /* P20 */
-#define PIN_BAT_EN 21         /* high = battery divider on P20 connected (Q2/Q3), found 2026-12-14 */
-#define BAT_DIV_PERMILLE 497  /* P20 / battery with P21 high: 1554 mV at 3125 mV, 2026-12-14 */
-#ifndef TH_BAT_SETTLE_US
-#define TH_BAT_SETTLE_US 300 /* P21 high -> P20 settled: 99.5 % after 0.64 ms incl. one conversion */
-#endif
-
-#define PIN_BUTTON 23 /* module pin 3, active low, wakes from deep sleep */
 #define TH_FW_VERSION {0, 8, 1} /* keep in step with custom_fw_version (platformio.ini) */
 
 /* Config mode on power-on / button wake (docs/gatt.md). 0 for measurement builds. */
@@ -57,8 +48,6 @@ void delayMilliseconds(unsigned long ms) {
     uint32_t t = ts_us();
     while (ts_us() - t < ms * 1000) {}
 }
-
-#define PIN_LED 6 /* drives Q1 base; must be held LOW in sleep or LED leaks */
 
 /* Deep sleep via the BDK's own BK7238-aware sctrl_enter_rtos_deep_sleep()
  * (sys_ctrl.c), NOT LibreTiny's sctrl_enter_rtos_deep_sleep_fix(): the LT copy
@@ -90,7 +79,7 @@ static void board_sleep(uint32_t seconds) {
 #if TH_SLEEP_IMPL == 1
     static PS_DEEP_CTRL_PARAM p;
     memset(&p, 0, sizeof(p));
-    /* Timer + button (P23 falling edge, internal pull-up in sleep). Side
+    /* Timer + button (falling edge, internal pull-up in sleep). Side
      * effect wanted: with any wake source besides RTC the BDK does not keep
      * the ROSC auto-calibration running every 2 s during sleep (it powers the
      * 26 MHz crystal); the ROSC is still calibrated once when entering sleep. */
@@ -188,14 +177,14 @@ static uint8_t s_lo2[2];
 
 /* Sensor (pre-triggered result, else a fresh measurement), offsets applied. */
 static int read_sensor(int16_t *t, uint16_t *h) {
-    int r = cht8320_fetch(t, h);
+    int r = sensor_fetch(t, h);
     if (r != 0) {
         /* first boot / no pending result: measure now (~40-60 ms) */
         uint32_t t0 = ts_us();
-        cht8320_start();
+        sensor_start();
         do {
             rtos_delay_milliseconds(5);
-            r = cht8320_fetch(t, h);
+            r = sensor_fetch(t, h);
         } while (r == -1 && ts_us() - t0 < 120000);
         TLOG("sensor: fresh measure r=%d (%lu us)", r, (unsigned long)(ts_us() - t0));
     }
@@ -208,8 +197,8 @@ static int read_sensor(int16_t *t, uint16_t *h) {
     return r;
 }
 
-/* Battery: P20 / ADC3 through a divider that P21 switches on (Q2/Q3). It is
- * on only for the reading; P21 is driven low again and kept low in sleep. */
+/* Battery: through a divider that PIN_BAT_EN switches on. It is on only for
+ * the reading; the pin is driven low again and kept low in sleep. */
 static void busy_wait_us(uint32_t us) {
     uint32_t t0 = ts_us();
     while (ts_us() - t0 < us) {}
@@ -237,7 +226,7 @@ static int cfg_measure(th_status_t *st, uint8_t *adv) {
     bthome_data_t d = {0};
     int16_t t = 0; uint16_t h = 0;
     int r = read_sensor(&t, &h);
-    cht8320_start();
+    sensor_start();
     d.has_th = (r == 0);
     d.temp_cC = t;
     d.hum_cP = h;
@@ -372,7 +361,7 @@ static void app_task(void *arg) {
             status.last_result = CFG_RESULT_OK;
             gpio_config(PIN_LED, GMODE_OUTPUT);
             gpio_output(PIN_LED, 0);
-            cht8320_start(); /* first config-mode reading fetches this */
+            sensor_start(); /* first config-mode reading fetches this */
             cfgmode_run(&s_cfg, &status, cfg_measure);
         }
 #endif
@@ -381,7 +370,7 @@ static void app_task(void *arg) {
     }
 
     /* 5. Trigger the next measurement; it completes while we sleep. */
-    cht8320_start();
+    sensor_start();
     i2c_sw_release();
     board_sleep(TH_WAKE_INTERVAL_S ? TH_WAKE_INTERVAL_S : s_cfg.wake_interval_s);
 }
@@ -394,7 +383,7 @@ int main(void) {
 #endif
 #if TH_SLEEP_ONLY
     /* Sleep-current test: no RTOS, no sensor, no ADC. */
-    TLOG("sleep-only test: P6 low, deep sleep %d s", TH_WAKE_INTERVAL_S);
+    TLOG("sleep-only test: LED low, deep sleep %d s", TH_WAKE_INTERVAL_S);
     board_sleep(TH_WAKE_INTERVAL_S ? TH_WAKE_INTERVAL_S : 3600);
 #endif
     beken_thread_t th;

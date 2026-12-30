@@ -20,7 +20,15 @@ sends a short burst of BLE advertisements and goes back to deep sleep.
 
 ## Supported hardware
 
-Tested on one device only:
+| `BOARD` | Device | Module | Sensor | Status |
+|---|---|---|---|---|
+| `fl-s275-v2.1` (default) | F-SL01WB, see below | Tuya T1-U-HL | CHT8320 | tested on one device |
+
+The pins and the sensor of each board are defined in [fw/src/boards/](fw/src/boards/).
+A firmware for the wrong board does not find the sensor, so choose the right one with `BOARD=...`
+when you build. How to add a board is described in [fw/src/board.h](fw/src/board.h).
+
+The default board:
 
 | | |
 |---|---|
@@ -33,6 +41,7 @@ Tested on one device only:
 
 Open the case and check the board marking before you start. Other boards with the same
 look may use a different module or pinout. Pin details: [docs/hardware.md](docs/hardware.md).
+The photos below and in the installation steps show this board.
 
 <p>
   <img src="images/pcb.jpg" height="420" alt="FL-S275-V2.1 board with the T1-U-HL module">
