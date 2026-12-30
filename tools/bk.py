@@ -1,23 +1,24 @@
 #!/usr/bin/env python3
-"""bk7231tools CLI with a fast DTR reset suited to this board.
+"""bk7231tools CLI with a fast CEN reset suited to this board.
 
-Wiring: FT232R DTR -> CEN. DTR asserted (ser.dtr=True) pulls CEN low = reset.
-DTR is optional: without it, reset the chip by hand while the link attempts
+Wiring: FT232R DTR (or RTS, see cen.py) -> CEN. Asserted, it pulls CEN low = reset.
+It is optional: without it, reset the chip by hand while the link attempts
 run (touch CEN to GND for a moment, or reinsert a battery).
 The stock hw_reset() waits ~200 ms after releasing reset before the first
 link-check; the BK7238 bootloader window on this board is shorter than that.
 Here we release reset and return immediately so wait_for_link() starts spamming.
 """
 import sys, time
+import cen
 from bk7231tools.serial.protocol import BK7231SerialProtocol
 from bk7231tools.__main__ import cli
 
 def fast_reset(self):
-    self.serial.rts = False
-    self.serial.dtr = True
+    cen.release(self.serial)
+    cen.reset(self.serial)
     time.sleep(0.05)
     self.serial.reset_input_buffer()
-    self.serial.dtr = False
+    cen.release(self.serial)
 
 BK7231SerialProtocol.hw_reset = fast_reset
 
@@ -33,7 +34,7 @@ def wait_with_retry(self, timeout):
     global _hinted
     if not _hinted:
         _hinted = True
-        print(f"Waiting up to {timeout:.0f} s for the bootloader. Without DTR wired to CEN, "
+        print(f"Waiting up to {timeout:.0f} s for the bootloader. If the adapter does not drive CEN, "
               "reset the chip now (touch CEN to GND for a moment, or reinsert a battery).",
               file=sys.stderr, flush=True)
     while not tm.expired():

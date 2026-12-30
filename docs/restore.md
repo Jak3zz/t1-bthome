@@ -13,7 +13,7 @@ The bootloader area 0x000000–0x010FFF is never written. Only 0x011000 → end 
     -s 0x11000 -S 0x11000 backups/t1-u-hl_2026-12-13_verified.bin
 ```
 
-Without DTR wired to CEN, reset the chip by hand when the tool says it is waiting for the bootloader
+If neither DTR nor RTS is wired to CEN (`CEN_PIN` in the README), reset the chip by hand when the tool says it is waiting for the bootloader
 (touch CEN to GND for a moment, or reinsert a battery), as in the README.
 
 Check after restoring: run `tools/dump_verified.py` into a new file and `cmp` it against the original

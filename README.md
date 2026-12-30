@@ -43,7 +43,7 @@ look may use a different module or pinout. Pin details: [docs/hardware.md](docs/
 
 ## What you need
 
-- Any 3.3 V USB serial adapter (developed with an FT232RL board). A DTR pin is handy but not required.
+- Any 3.3 V USB serial adapter (developed with an FT232RL board). A DTR or RTS pin is handy but not required.
 - A soldering iron and thin wires (the first flash is done over UART)
 - Python 3.10+ on Linux (other systems are untested)
 - For configuration: Chrome or Edge (desktop or Android) with Bluetooth, or Python with [bleak](https://github.com/hbldh/bleak)
@@ -76,21 +76,25 @@ on the left edge of the board.
 | TXO | module pin 16 (RX1, P10), 6th pad from the top on the right |
 | RXI | module pin 15 (TX1, P11), bottom pad on the right |
 | VCC | **not connected** |
-| DTR (optional) | module pin 18 (CEN), 4th pad from the top on the right, optionally through a 1 kΩ resistor |
+| DTR or RTS (optional) | module pin 18 (CEN), 4th pad from the top on the right, optionally through a 1 kΩ resistor |
 
 Power the board from its batteries (or from a separate 3.3 V supply on the `U3` holes, batteries removed).
 The adapter's own 3V3 pin cannot supply the radio's current peaks.
 
-Without DTR, solder or clip a short wire to **CEN** (module pin 18) as well, so that you can reset
+If you use RTS, add `CEN_PIN=rts` to every `make` command that talks to the board
+(or run `export CEN_PIN=rts` once, which also covers the scripts in `tools/`).
+The default is `CEN_PIN=dtr`.
+
+Without DTR or RTS, solder or clip a short wire to **CEN** (module pin 18) as well, so that you can reset
 the chip by hand (see below).
 
 > **Keep the adapter plugged into USB while it is wired to the board.** An unpowered adapter
-> clamps its pins low; with DTR on CEN this holds the chip in reset, so the sensor looks dead.
+> clamps its pins low; with DTR or RTS on CEN this holds the chip in reset, so the sensor looks dead.
 
 #### Entering the bootloader
 
 The flashing tools keep trying to reach the bootloader, which listens only for a moment after a reset.
-With DTR wired to CEN they reset the chip themselves. Without DTR, start the command and, when it
+With DTR or RTS wired to CEN they reset the chip themselves. Otherwise start the command and, when it
 prints *"Waiting for the bootloader"*, **touch the CEN wire to GND for a moment and release it**
 (CEN has a pull-up; you can also hold it at 3.3 V afterwards). Removing and reinserting a battery
 works too. Each try waits 20 s; change it with `make ... LINK_TIMEOUT=30`.

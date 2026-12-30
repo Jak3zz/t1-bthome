@@ -1,13 +1,17 @@
 # Dev cycle: make flash-monitor  (ENV=debug|release, SECS=0 = run forever)
+# Options:   CEN_PIN=dtr|rts
 ENV   ?= debug
 PORT  ?= /dev/ttyUSB0
+# Serial adapter output wired to CEN: dtr or rts (tools/cen.py)
+CEN_PIN ?= dtr
+export CEN_PIN
 PY    := .venv/bin/python
 PIO   := .venv/bin/pio
 IMG   := fw/.pio/build/$(ENV)/image_bk7238_app.0x011000.rbl
 SECS  ?= 0
-# Seconds to wait for the bootloader per try (time for a manual reset without DTR)
+# Seconds to wait for the bootloader per try (time for a manual reset if the adapter does not drive CEN)
 LINK_TIMEOUT ?= 20
-RESET_HINT := Waiting for the bootloader: without DTR wired to CEN, reset the chip now (touch CEN to GND for a moment, or reinsert a battery).
+RESET_HINT := Waiting for the bootloader: if the adapter does not drive CEN, reset the chip now (touch CEN to GND for a moment, or reinsert a battery).
 STAMP := $(shell date +%F_%H%M)
 
 .PHONY: build flash monitor flash-monitor backup chipinfo

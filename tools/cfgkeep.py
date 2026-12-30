@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Keep the device in config mode for testing (debug build, UART1 + DTR on CEN).
+"""Keep the device in config mode for testing (debug build, UART1 + CEN, see cen.py).
 
-Prints the UART log and resets the device through DTR whenever config mode
+Prints the UART log and resets the device through CEN whenever config mode
 ends, so it re-enters config mode (a CEN reset counts as power-on).
 Usage: cfgkeep.py [--port P] [--secs S]   (S = 0: until Ctrl-C)"""
 import argparse
 import time
 
+import cen
 import serial
 
 ap = argparse.ArgumentParser()
@@ -16,16 +17,15 @@ a = ap.parse_args()
 
 ser = serial.Serial()
 ser.port, ser.baudrate, ser.timeout = a.port, 115200, 0.05
-ser.dtr = False  # DTR asserted = CEN low = reset
-ser.rts = False
+cen.release(ser)
 ser.open()
 
 
 def reset():
-    ser.dtr = True
+    cen.reset(ser)
     time.sleep(0.05)
     ser.reset_input_buffer()
-    ser.dtr = False
+    cen.release(ser)
     print(f"[{time.time() - t0:8.1f}] --- reset (config mode again)", flush=True)
 
 
@@ -45,5 +45,5 @@ try:
 except KeyboardInterrupt:
     pass
 finally:
-    ser.dtr = False
+    cen.release(ser)
     ser.close()

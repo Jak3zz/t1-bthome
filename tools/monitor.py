@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""UART1 monitor. Optional DTR reset first. Prefixes each line with host time
+"""UART1 monitor. Optional CEN reset first (cen.py). Prefixes each line with host time
 (ms since monitor start) so wake cycles are visible even across deep sleep.
 Usage: monitor.py [--reset] [--port P] [--baud B] [--secs S]"""
 import argparse
 import time
 
+import cen
 import serial
 
 ap = argparse.ArgumentParser()
@@ -16,14 +17,13 @@ a = ap.parse_args()
 
 ser = serial.Serial()
 ser.port, ser.baudrate, ser.timeout = a.port, a.baud, 0.002
-ser.dtr = False  # DTR asserted = CEN low = reset; keep released
-ser.rts = False
+cen.release(ser)
 ser.open()
 if a.reset:
-    ser.dtr = True
+    cen.reset(ser)
     time.sleep(0.05)
     ser.reset_input_buffer()
-    ser.dtr = False
+    cen.release(ser)
 
 t0 = time.time()  # = reset release when --reset
 line = b""
@@ -47,5 +47,5 @@ try:
 except KeyboardInterrupt:
     pass
 finally:
-    ser.dtr = False
+    cen.release(ser)
     ser.close()
